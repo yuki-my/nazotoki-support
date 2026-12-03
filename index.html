@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>謎解きサポート</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ef;color:#192a26;font:15px/1.65 "Yu Gothic UI",sans-serif}header{background:#173b33;color:white;padding:24px max(5%,calc((100% - 960px)/2))}h1{margin:0;font-size:28px}main{max-width:1000px;margin:auto;padding:28px 20px}nav,.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}nav{margin-bottom:22px}section{background:#fff;padding:clamp(16px,4vw,34px);border:1px solid #dbe4de;border-radius:16px}h2,h3{margin-top:0}label{display:grid;gap:5px;font-weight:600}.grow{flex:1 1 250px}input,textarea,select,button{font:inherit;border:1px solid #aabcb4;border-radius:8px;padding:9px 12px;background:white;color:inherit;max-width:100%}textarea{width:100%}button{cursor:pointer;font-weight:650}button.primary,button[aria-pressed=true]{background:#22604e;color:white;border-color:#22604e}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #76ad9d;outline-offset:2px}small,.muted{color:#47635a}article{padding:12px 0;border-top:1px solid #e0e8e2;overflow-wrap:anywhere}article b{font-size:18px}article .row{align-items:center;justify-content:space-between}#notice,#status{white-space:pre-wrap}details{margin-top:16px}summary{cursor:pointer;font-weight:bold}dialog{border:1px solid #aabcb4;border-radius:16px;width:min(620px,95vw);max-height:90vh;padding:24px}dialog::backdrop{background:#14292499}dialog label{margin:8px 0}.buttons{margin-top:16px}.pagination{justify-content:space-between;margin-top:12px}[hidden]{display:none!important}
+.top{display:flex;align-items:center;gap:14px}#menuToggle{flex:none;background:transparent;color:white;font-size:24px;line-height:1;padding:10px 12px;border-color:#80a197}#mainMenu{position:absolute;top:100%;left:0;z-index:2}.top{position:relative}#mainMenu{width:min(270px,96vw);display:grid;gap:3px;padding:14px;background:white;border:1px solid #dbe4de;border-radius:0 0 15px 0;box-shadow:0 8px 20px #173b3326;margin:0}#mainMenu button{text-align:left;border-color:transparent}#mainMenu button:hover,#mainMenu button[aria-current=page]{background:#e3eee8}#manageTab{margin-top:8px;border-top:1px solid #dbe4de!important}.menu-title{font-weight:700;color:#47635a;padding:5px 10px}#loadState{margin:0 0 18px}
+fieldset{border:1px solid #dbe4de;border-radius:9px;padding:6px 12px 10px;min-width:0;margin:0}fieldset label{display:inline-flex;align-items:center;gap:4px;margin-right:10px;white-space:nowrap}fieldset input{accent-color:#22604e;width:16px;height:16px;margin:0}legend{font-weight:650;padding:0 4px}#searchForm fieldset{flex-basis:100%}#dictionaryBar{align-items:center}
+/* Keep navigation visible and give controls square corners. */
+:root { --header-height: 74px; --edge-spacing: clamp(10px, 2.7vw, 28px); }
+.top { position: fixed; inset: 0 0 auto; z-index: 10; height: var(--header-height);
+  padding: 0 var(--edge-spacing); gap: clamp(10px, 2vw, 18px); }
+.top h1 { font-size: clamp(19px, 4vw, 28px); line-height: 1.2; }
+.top > div > div { font-size: clamp(11px, 2.6vw, 15px); }
+#menuToggle { min-width: 44px; min-height: 44px; }
+#mainMenu { max-height: calc(100dvh - var(--header-height)); overflow-y: auto; }
+main { padding-top: calc(var(--header-height) + 24px); }
+html { scroll-padding-top: calc(var(--header-height) + 10px); }
+button, input, select, textarea, section, fieldset, dialog, #mainMenu { border-radius: 0; }
+dialog { box-sizing: border-box; }
+@media (max-width: 480px) {
+  :root { --header-height: 64px; }
+  main { padding-inline: 12px; }
+}
+#menuToggle { border: 0; }
+#sourceChecks { flex: 1 1 0; }
+#sourceTotal { margin: 0; font-weight: 650; white-space: nowrap; }
+#searchForm label { min-width: 0; }
+#searchForm input, #searchForm select, #adminQuery { width: 100%; min-width: 0; }
+@media (max-width: 600px) {
+  #dictionaryBar { flex-wrap: nowrap; align-items: start; gap: 8px; }
+  #sourceChecks { padding-inline: 7px; }
+  #sourceChecks label, #scriptChecks label { margin-right: 7px; white-space: normal; }
+  #sourceTotal { font-size: 12px; align-self: end; padding-bottom: 7px; }
+  #searchForm .grow, #manageView .grow { flex: 1 1 100%; }
+  #searchForm > label:not(.grow) { flex: 1 1 100px; }
+  #searchForm > button { flex: 1 1 100%; }
+  input, textarea, select, button { font-size: 16px; }
+  #menuToggle { font-size: 24px; }
+}
+</style>
+<header class="top"><button id="menuToggle" aria-expanded="false" aria-controls="mainMenu" aria-label="メニュー"><span aria-hidden="true">☰</span></button><div><h1>謎解きサポート</h1><div>ローカル試作 · 初期データベースVER1</div></div>
+<nav id="mainMenu" aria-label="メインメニュー" hidden>
+<div class="menu-title">謎解き</div>
+<button id="searchTab" aria-current="page">単語検索</button>
+<button data-puzzle="和同開珎">和同開珎</button>
+<button data-puzzle="イラスト謎">イラスト謎</button>
+<button data-puzzle="インク謎">インク謎</button>
+<button id="manageTab">データを編集</button>
+</nav></header>
+<main>
+<div class="row" id="dictionaryBar" hidden style="margin-bottom:16px">
+<fieldset id="sourceChecks"><legend>検索する辞書</legend>
+<label><input type="checkbox" value="small"> Sudachi Small</label>
+<label><input type="checkbox" value="core"> Sudachi Core</label>
+<label><input type="checkbox" value="full" checked> Sudachi Full</label>
+<label><input type="checkbox" value="jmdict"> JMdict</label>
+<label><input type="checkbox" value="custom"> 独自辞書</label>
+</fieldset>
+<p id="sourceTotal" class="muted" role="status"></p>
+<div id="editDictionaryBar" hidden>
+<label>編集する辞書<select id="dictionary">
+<option value="small">SudachiDict Small</option>
+<option value="core">SudachiDict Core</option>
+<option value="full" selected>SudachiDict Full</option>
+<option value="jmdict">JMdict</option>
+<option value="custom">独自辞書（CSV）</option>
+</select></label><span id="dictionaryInfo" class="muted" role="status"></span></div>
+</div>
+<section id="puzzleView" hidden><h2 id="puzzleTitle"></h2><p>この機能は準備中です。</p><button id="backToSearch">単語検索へ</button></section>
+<p id="loadState" role="status">辞書を読み込んでいます…</p>
+<section id="searchView" hidden>
+<h2>単語検索</h2>
+<form id="searchForm" class="row">
+<label class="grow">検索語<input id="query" placeholder="例　り？ご" autocomplete="off"></label>
+<label>検索方法<select id="mode"><option value="pattern">パターン</option><option value="partial">部分一致</option><option value="exact">完全一致</option></select></label>
+<label>文字数<input id="length" type="number" min="1" style="width:95px" placeholder="指定なし"></label>
+<fieldset id="scriptChecks"><legend>表記の文字種</legend>
+<label><input type="checkbox" value="hiragana"> ひらがな</label>
+<label><input type="checkbox" value="katakana"> カタカナ</label>
+<label><input type="checkbox" value="english"> 英字</label>
+<label><input type="checkbox" value="kanji"> 漢字</label>
+<label><input type="checkbox" value="digits"> 数字</label>
+</fieldset>
+<button class="primary">検索</button>
+</form>
+<p class="muted">「？」は任意の1文字です。表記・読みのどちらでも検索でき、文字種は候補の表記で判定します。複数選んだ場合はいずれかに一致すれば表示します。</p>
+<p id="summary" role="status">検索語を入力してください。</p><div id="results"></div><div id="searchPager"></div>
+</section>
+<section id="manageView" hidden>
+<h2>データ管理</h2><p id="customHelp" class="muted" hidden>独自辞書は空の状態から始まります。「CSV取り込み」または「単語を追加」で登録してください。</p>
+<div class="row"><button id="add" class="primary">単語を追加</button><label class="grow">登録データの検索<input id="adminQuery" placeholder="表記または読み"></label></div>
+<p id="adminTotal"></p><div id="entries"></div><div id="adminPager"></div>
+<details><summary>CSV取り込み</summary>
+<p class="muted">UTF-8のCSVを選択してください。列名は「表記」「読み」が必須です。読みが複数なら「｜」で区切ります。任意列は「ベクトル」「関連語」「類義語」です。</p>
+<input type="file" id="csvFile" accept=".csv,text/csv"><button id="importCsv" disabled>確認した行を追加</button>
+<div id="csvSummary" role="status"></div>
+</details>
+<details><summary>編集データのバックアップ</summary>
+<p class="muted">初期データベースVER1に対する追加・編集・削除をJSONファイルで移せます。</p>
+<div class="row"><button id="export">書き出す</button><label>復元するファイル<input type="file" id="backup" accept=".json,application/json"></label></div>
+</details>
+<p id="status" role="status"></p>
+</section>
+<p class="muted">辞書の収録数 <span id="dictionarySize"></span> · SudachiDict 20261015・JMdict。追加・編集・削除は辞書ごとにこのブラウザに保存されます。</p>
+<details><summary>辞書の出典とライセンス</summary><p><a href="https://github.com/WorksApplications/SudachiDict">SudachiDict</a></p><p>JMdictの表記と読みを抽出・変換したデータを収録しています。© James William Breen / Electronic Dictionary Research and Development Group (EDRDG)。
+<a href="https://www.edrdg.org/jmdict/j_jmdict.html">JMdictの資料</a> ·
+<a href="https://www.edrdg.org/edrdg/licence.html">EDRDGライセンス条件</a> ·
+<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>。</p>
+<pre id="licenseText" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+</main>
+<dialog id="editor"><form id="editForm">
+<h2 id="editorTitle">単語を追加</h2>
+<label>表記<input id="word" required></label>
+<label>読み<textarea id="readings" rows="2" required placeholder="ひらがなで入力。複数の場合は1行ずつ"></textarea></label>
+<label>ベクトル<input id="vector" placeholder="例　[0.12, -0.3]"></label>
+<label>関連語<textarea id="related" rows="2"></textarea></label>
+<label>類義語<textarea id="synonyms" rows="2"></textarea></label>
+<p id="notice" role="status"></p>
+<div class="row buttons"><button class="primary" id="saveWord">保存</button><button type="button" id="cancelEdit">キャンセル</button></div>
+</form></dialog>
+<dialog id="restore"><h2>編集データの復元</h2><p id="restoreSummary"></p><p>上書きは現在の編集データを置き換えます。統合は双方の変更を取り込みます。</p><div class="row"><button id="merge" class="primary">統合</button><button id="overwrite">上書き</button><button id="cancelRestore">キャンセル</button></div></dialog>
+<script>window.nazotokiDictionaries = {sudachi: [], jmdict: []};</script>
+<script src="dictionaries/sudachi-01.js"></script>
+<script src="dictionaries/sudachi-02.js"></script>
+<script src="dictionaries/sudachi-03.js"></script>
+<script src="dictionaries/sudachi-04.js"></script>
+<script src="dictionaries/sudachi-05.js"></script>
+<script src="dictionaries/sudachi-06.js"></script>
+<script src="dictionaries/sudachi-07.js"></script>
+<script src="dictionaries/sudachi-08.js"></script>
+<script src="dictionaries/sudachi-09.js"></script>
+<script src="dictionaries/sudachi-10.js"></script>
+<script src="dictionaries/sudachi-11.js"></script>
+<script src="dictionaries/sudachi-12.js"></script>
+<script src="dictionaries/sudachi-13.js"></script>
+<script src="dictionaries/sudachi-14.js"></script>
+<script src="dictionaries/sudachi-15.js"></script>
+<script src="dictionaries/sudachi-16.js"></script>
+<script src="dictionaries/sudachi-17.js"></script>
+<script src="dictionaries/sudachi-18.js"></script>
+<script src="dictionaries/sudachi-19.js"></script>
+<script src="dictionaries/sudachi-20.js"></script>
+<script src="dictionaries/sudachi-21.js"></script>
+<script src="dictionaries/sudachi-22.js"></script>
+<script type="application/json" id="sudachi-license">"SudachiDict Full (20261015) by Works Applications Co., Ltd.\nCopyright (c) 2017-2023 Works Applications Co., Ltd.\nSource: https://sudachi.s3.ap-northeast-1.amazonaws.com/sudachidict-raw/v1/20261015/ (small_lex.zip, core_lex.zip, notcore_lex.zip)\nChanges: extracted Headword (or IndexForm when empty) and ReadingForm; converted katakana readings to hiragana; filtered unsupported readings; grouped identical headwords; generated local IDs.\n\n\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n   1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n   2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n   3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n   4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n   5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n   6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n   7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n   8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n   9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n   END OF TERMS AND CONDITIONS\n\n   APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n   Copyright [yyyy] [name of copyright owner]\n\n   Licensed under the Apache License, Version 2.0 (the \"License\");\n   you may not use this file except in compliance with the License.\n   You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n   Unless required by applicable law or agreed to in writing, software\n   distributed under the License is distributed on an \"AS IS\" BASIS,\n   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n   See the License for the specific language governing permissions and\n   limitations under the License.\n\n\nLEGAL NOTICE INFORMATION\n========================\n\n- All the files in this distribution are covered under the Apache License\nversion 2.0. (see the file LICENSE-2.0.txt)\n\n\n- src/main/text/small_lex.csv contains a part\n  of UniDic (https://unidic.ninjal.ac.jp/).\n- src/main/text/matrix.def.zip is a part of UniDic.\n\nCopyright (c) 2011-2013, The UniDic Consortium\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are\nmet:\n\n * Redistributions of source code must retain the above copyright\n   notice, this list of conditions and the following disclaimer.\n\n * Redistributions in binary form must reproduce the above copyright\n   notice, this list of conditions and the following disclaimer in the\n   documentation and/or other materials provided with the\n   distribution.\n\n * Neither the name of the UniDic Consortium nor the names of its\n   contributors may be used to endorse or promote products derived\n   from this software without specific prior written permission.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n\"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\nLIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\nA PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT\nOWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\nSPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\nLIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\nDATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\nTHEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n\n- src/main/text/core_lex.csv and src/main/text/notcore_lex.csv contain\na part of NEologd (https://github.com/neologd/mecab-unidic-neologd).\n\nCopyright (C) 2015-2019 Toshinori Sato (@overlast)\n\n      https://github.com/neologd/mecab-unidic-neologd\n\n    i. 本データは、株式会社はてなが提供するはてなキーワード一覧ファイル\n       中の表記、及び、読み仮名の大半を使用している。\n\n       はてなキーワード一覧ファイルの著作権は、株式会社はてなにある。\n\n       はてなキーワード一覧ファイルの使用条件に基づき、また、\n       データ使用の許可を頂いたことに対する感謝の意を込めて、\n       以下に株式会社はてなおよびはてなキーワードへの参照をURLで示す。\n\n       株式会社はてな : http://hatenacorp.jp/information/outline\n\n       はてなキーワード :\n       http://developer.hatena.ne.jp/ja/documents/keyword/misc/catalog\n\n   ii. 本データは、日本郵便株式会社が提供する郵便番号データ中の表記、\n       及び、読み仮名を使用している。\n\n       日本郵便株式会社は、郵便番号データに限っては著作権を主張しないと\n       述べている。\n\n       日本郵便株式会社の郵便番号データに対する感謝の意を込めて、\n       以下に日本郵便株式会社および郵便番号データへの参照をURLで示す。\n\n       日本郵便株式会社 :\n         http://www.post.japanpost.jp/about/profile.html\n\n       郵便番号データ :\n         http://www.post.japanpost.jp/zipcode/dl/readme.html\n\n  iii. 本データは、スナフキん氏が提供する日本全国駅名一覧中の表記、及び\n       読み仮名を使用している。\n\n       日本全国駅名一覧の著作権は、スナフキん氏にある。\n\n       スナフキん氏は 「このデータを利用されるのは自由ですが、その際に\n       不利益を被ったりした場合でも、スナフキんは一切責任は負えません\n       ことをご承知おき下さい」と述べている。\n\n       スナフキん氏に対する感謝の意を込めて、\n       以下に日本全国駅名一覧のコーナーへの参照をURLで示す。\n\n       日本全国駅名一覧のコーナー :\n         http://www5a.biglobe.ne.jp/~harako/data/station.htm\n\n   iv. 本データは、工藤拓氏が提供する人名(姓/名)エントリデータ中の、\n       漢字表記の姓・名とそれに対応する読み仮名を使用している。\n\n       人名(姓/名)エントリデータは被災者・安否不明者の人名の\n       表記揺れ対策として、Mozcの人名辞書を活用できるという\n       工藤氏の考えによって提供されている。\n\n       工藤氏に対する感謝の意を込めて、\n       以下にデータ本体と経緯が分かる情報への参照をURLで示す。\n\n       人名(姓/名)エントリデータ :\n         http://chasen.org/~taku/software/misc/personal_name.zip\n\n       上記データが提供されることになった経緯\n         http://togetter.com/li/111529\n\n    v. 本データは、Web上からクロールした大量の文書データから抽出した\n       表記とそれに対応する読み仮名のデータを含んでいる。\n\n       抽出した表記とそれに対応する読み仮名の組は、上記の i. から iv.\n       の言語資源の組み合わせによって得られる組のみを採録した。\n\n       Web 上に文書データを公開して下さっている皆様に感謝いたします。\n\nLicensed under the Apache License, Version 2.0 (the \"License\");\nyou may not use this file except in compliance with the License.\nYou may obtain a copy of the License at\n\n      http://www.apache.org/licenses/LICENSE-2.0\n\nUnless required by applicable law or agreed to in writing, software\ndistributed under the License is distributed on an \"AS IS\" BASIS,\nWITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\nSee the License for the specific language governing permissions and\nlimitations under the License.\n"</script>
+<script src="dictionaries/jmdict-01.js"></script>
+<script src="dictionaries/jmdict-02.js"></script>
+<script src="dictionaries/jmdict-03.js"></script>
+<script>
+"use strict";
+async function start() {
+const $ = id => document.getElementById(id);
+const baseKey = "nazotoki-overlay-v1";
+const dictionaryKeys = ["small", "core", "full", "jmdict", "custom"];
+let dictionary = "full";
+try {
+  const selected = localStorage.getItem(baseKey + "-dictionary");
+  if (dictionaryKeys.includes(selected)) dictionary = selected;
+} catch {}
+$("dictionary").value = dictionary;
+const key = () => dictionary === "full" ? baseKey : baseKey + "-" + dictionary;
+const count = value => Array.from(value).length;
+const kana = value => value.replace(/[ァ-ヶ]/g, char => String.fromCharCode(char.charCodeAt(0) - 96));
+const sample = [
+  ["リンゴ", ["りんご"]], ["リズム", ["りずむ"]], ["リス", ["りす"]],
+  ["林檎", ["りんご"]], ["蜜柑", ["みかん"]], ["りぼん", ["りぼん"]],
+  ["リボン屋", ["りぼんや"]], ["ABC", ["えーびーしー"]], ["AI", ["えーあい", "あい"]],
+  ["言葉", ["ことば"]], ["言語", ["げんご"]], ["謎解き", ["なぞとき"]],
+  ["時計", ["とけい"]], ["星空", ["ほしぞら"]], ["暗号", ["あんごう"]],
+  ["サクラ", ["さくら"]], ["空", ["そら", "くう"]], ["カード", ["かーど"]]
+].map(([word, readings], index) => ({
+  id: "v1-" + index, word, readings, vector: [], related: "", synonyms: "",
+  createdAt: "2026-12-03T00:00:00.000Z", editedAt: "2026-12-03T00:00:00.000Z", from: null
+}));
+const sampleReadings = new Map(sample.map(record => [record.word, new Set(record.readings)]));
+async function unpack(name, parts) {
+  const compressed = window.nazotokiDictionaries[name];
+  if (compressed.length !== parts) throw Error("辞書ファイルがそろっていません。");
+  const buffers = compressed.map(chunk => Uint8Array.fromBase64
+    ? Uint8Array.fromBase64(chunk)
+    : Uint8Array.from(atob(chunk), char => char.charCodeAt(0)));
+  compressed.length = 0;
+  const stream = new Blob(buffers).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).json();
+}
+const rawDictionary = await unpack("sudachi", 22);
+const rawJMdict = await unpack("jmdict", 3);
+function* dictionaryRecords(name) {
+  if (name === "custom") return;
+  if (name === "jmdict") {
+    for (const [id, word, readings] of rawJMdict) {
+      yield {id: "jmdict-" + id, word, readings, vector: [], related: "", synonyms: "",
+        from: null, createdAt: "2026-12-03T00:00:00.000Z", editedAt: "2026-12-03T00:00:00.000Z"};
+    }
+    return;
+  }
+  const tier = dictionaryKeys.indexOf(name);
+  yield* sample;
+  for (const [id, word, readings, tiers] of rawDictionary) {
+    const old = sampleReadings.get(word);
+    const unique = readings.filter((reading, index) => Number(tiers[index]) <= tier && !old?.has(reading));
+    if (!unique.length) continue;
+    yield {
+      id: "sudachi-" + id, word, readings: unique, vector: [], related: "", synonyms: "",
+      createdAt: "2026-10-15T00:00:00.000Z", editedAt: "2026-10-15T00:00:00.000Z", from: null
+    };
+  }
+}
+const loadDictionary = name => Array.from(dictionaryRecords(name));
+let baseline = loadDictionary(dictionary);
+$("licenseText").textContent = JSON.parse($("sudachi-license").textContent);
+const blank = () => ({version: 1, records: [], deleted: []});
+const fields = record => [record.word, record.readings, record.vector, record.related, record.synonyms];
+function validate(data) {
+  if (!data || data.version !== 1 || !Array.isArray(data.records) || !Array.isArray(data.deleted)) throw Error("VER1のバックアップを選んでください。");
+  const ids = new Set();
+  for (const r of data.records) {
+    if (!r || typeof r.id !== "string" || !r.id || /^(v1-|sudachi-|jmdict-)/.test(r.id) || ids.has(r.id) ||
+        typeof r.word !== "string" || !r.word.trim() ||
+        !Array.isArray(r.readings) || !r.readings.length || !r.readings.every(isReading) ||
+        !Array.isArray(r.vector) || !r.vector.every(Number.isFinite) ||
+        typeof r.related !== "string" || typeof r.synonyms !== "string" ||
+        typeof r.createdAt !== "string" || !Number.isFinite(Date.parse(r.createdAt)) ||
+        typeof r.editedAt !== "string" || !Number.isFinite(Date.parse(r.editedAt)) ||
+        !(r.from === null || typeof r.from === "string")) throw Error("バックアップに不正な単語データがあります。");
+    ids.add(r.id);
+  }
+  if (!data.deleted.every(id => typeof id === "string" && id)) throw Error("削除データの形式が不正です。");
+  return data;
+}
+function isReading(value) {
+  return typeof value === "string" && /^[ぁ-ゖーゝゞ\u3099\u309a]+$/u.test(value);
+}
+let state = blank(), storageError = "";
+function readEditsFor(name) {
+  const suffix = name === "full" ? baseKey : baseKey + "-" + name;
+  const saved = localStorage.getItem(suffix);
+  return saved ? validate(JSON.parse(saved)) : blank();
+}
+function readEdits() {
+  try {
+    storageError = "";
+    return readEditsFor(dictionary);
+  } catch {
+    storageError = "保存データを読み込めません。ブラウザの保存設定かデータを確認してください。";
+    return blank();
+  }
+}
+state = readEdits();
+function visible(data = state) {
+  const hidden = new Set(data.deleted);
+  return [...baseline, ...data.records].filter(record => !hidden.has(record.id));
+}
+function persist(next) {
+  localStorage.setItem(key(), JSON.stringify(next));
+  state = next;
+  updateSourceTotal();
+  renderAdmin();
+  if (lastQuery) renderSearch();
+}
+function matcher(query, mode, length) {
+  const readingQuery = kana(query);
+  const one = (needle) => {
+    if (mode === "exact") return value => value === needle && (!length || count(value) === length);
+    if (mode === "partial") return value => value.includes(needle) && (!length || count(value) === length);
+    const pattern = Array.from(needle);
+    if (length && length !== pattern.length) return () => false;
+    return value => {
+      if (value.length < pattern.length || value.length > pattern.length * 2) return false;
+      let index = 0;
+      for (const char of value) {
+        const expected = pattern[index++];
+        if (expected !== "?" && expected !== "？" && expected !== char) return false;
+      }
+      return index === pattern.length;
+    };
+  };
+  const spelling = one(query), reading = one(readingQuery);
+  return record => spelling(record.word) || record.readings.some(reading);
+}
+function matches(record, query, mode, length) { return matcher(query, mode, length)(record); }
+function element(tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+function action(label, handler) {
+  const button = element("button", label);
+  button.type = "button";
+  button.onclick = handler;
+  return button;
+}
+function row(record, admin) {
+  const box = element("article", "");
+  const head = element("div", "");
+  head.className = "row";
+  const content = element("div", "");
+  content.append(element("b", record.word), element("div", record.readings.join(" ／ ")));
+  if (admin) content.append(element("small", record.id + " · " + new Date(record.editedAt).toLocaleString("ja-JP")));
+  head.append(content);
+  if (admin) {
+    const controls = element("div", "");
+    controls.className = "row";
+    controls.append(action("編集", () => openEditor(record)), action("削除", () => removeRecord(record)));
+    head.append(controls);
+  }
+  box.append(head);
+  return box;
+}
+const pageSize = 30;
+function showPage(records, page, target, pager, admin, go) {
+  const pages = Math.max(1, Math.ceil(records.length / pageSize));
+  page = Math.min(page, pages - 1);
+  $(target).replaceChildren(...records.slice(page * pageSize, (page + 1) * pageSize).map(r => row(r, admin)));
+  const bar = $(pager);
+  bar.replaceChildren();
+  bar.className = "row pagination";
+  if (pages > 1) {
+    const previous = action("前へ", () => go(page - 1));
+    const next = action("次へ", () => go(page + 1));
+    previous.disabled = page === 0;
+    next.disabled = page === pages - 1;
+    bar.append(previous, element("span", (page + 1) + " / " + pages), next);
+  }
+}
+const scriptFilters = {
+  hiragana: /^[\p{Script=Hiragana}ー]+$/u,
+  katakana: /^[\p{Script=Katakana}ー]+$/u,
+  english: /^[A-Za-zＡ-Ｚａ-ｚ]+$/u,
+  kanji: /^\p{Script=Han}+$/u,
+  digits: /^[0-9０-９]+$/u
+};
+const checked = id => Array.from($(id).querySelectorAll("input:checked"), input => input.value);
+try {
+  const saved = JSON.parse(localStorage.getItem(baseKey + "-sources"));
+  if (Array.isArray(saved)) {
+    $("sourceChecks").querySelectorAll("input").forEach(input => { input.checked = saved.includes(input.value); });
+  } else if (dictionary !== "full") {
+    $("sourceChecks").querySelectorAll("input").forEach(input => { input.checked = input.value === dictionary; });
+  }
+} catch {}
+function* searchRecords(sources) {
+  const tiers = ["full", "core", "small"].filter(name => sources.includes(name));
+  const higher = [];
+  for (const name of [...tiers, ...["jmdict", "custom"].filter(name => sources.includes(name))]) {
+    let edits;
+    try { edits = name === dictionary ? state : readEditsFor(name); }
+    catch { edits = blank(); }
+    const removed = new Set(edits.deleted);
+    const isSudachi = tiers.includes(name);
+    const records = name === dictionary ? baseline : dictionaryRecords(name);
+    for (const record of (isSudachi && higher.some(deleted => deleted.size === 0) ? [] : records)) {
+      if (removed.has(record.id) || (isSudachi && higher.some(deleted => !deleted.has(record.id)))) continue;
+      yield record;
+    }
+    if (isSudachi) higher.push(removed);
+    for (const record of edits.records) if (!removed.has(record.id)) yield record;
+  }
+}
+function updateSourceTotal() {
+  const sources = checked("sourceChecks");
+  let total = 0;
+  for (const record of searchRecords(sources)) total++;
+  $("sourceTotal").textContent = "合計 " + total.toLocaleString("ja-JP") + "件";
+}
+let lastQuery, searchPage = 0, adminPage = 0;
+function renderSearch() {
+  const match = matcher(lastQuery.text, lastQuery.mode, lastQuery.length);
+  const scripts = checked("scriptChecks").map(name => scriptFilters[name]);
+  const sources = checked("sourceChecks");
+  const list = [];
+  for (const r of searchRecords(sources)) {
+    if ((!scripts.length || scripts.some(script => script.test(r.word))) && match(r)) list.push(r);
+  }
+  if (!sources.length) {
+    $("summary").textContent = "検索する辞書を選んでください。";
+    $("results").replaceChildren(); $("searchPager").replaceChildren(); return;
+  }
+  $("summary").textContent = list.length ? list.length + "件の候補" : "候補が見つかりません。検索条件を変えてみてください。";
+  showPage(list, searchPage, "results", "searchPager", false, page => {searchPage = page; renderSearch();});
+}
+$("searchForm").onsubmit = event => {
+  event.preventDefault();
+  const text = $("query").value, length = Number($("length").value);
+  if (!text && !length && !checked("scriptChecks").length) {
+    lastQuery = null; $("summary").textContent = "検索語、文字数、文字種のいずれかを指定してください。";
+    $("results").replaceChildren(); $("searchPager").replaceChildren(); return;
+  }
+  lastQuery = {text, mode: text ? $("mode").value : "partial", length};
+  searchPage = 0;
+  renderSearch();
+};
+function renderAdmin() {
+  const records = visible(), query = $("adminQuery").value;
+  const list = query ? records.filter(matcher(query, "partial", 0)) : records;
+  $("adminTotal").textContent = list.length + "件の登録データ";
+  showPage(list, adminPage, "entries", "adminPager", true, page => {adminPage = page; renderAdmin();});
+}
+$("adminQuery").oninput = () => {adminPage = 0; renderAdmin();};
+function setMenu(open) {
+  $("mainMenu").hidden = !open;
+  $("menuToggle").setAttribute("aria-expanded", String(open));
+  if (open) $("mainMenu").querySelector("button").focus();
+}
+function switchView(view, selected = $("searchTab")) {
+  $("searchView").hidden = view !== "search";
+  $("sourceChecks").hidden = view !== "search";
+  $("sourceTotal").hidden = view !== "search";
+  $("editDictionaryBar").hidden = view !== "manage";
+  $("dictionaryBar").hidden = view === "puzzle";
+  $("manageView").hidden = view !== "manage";
+  $("puzzleView").hidden = view !== "puzzle";
+  $("mainMenu").querySelectorAll("button").forEach(button => {
+    if (button === selected) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  setMenu(false);
+  if (view === "manage") renderAdmin();
+}
+$("menuToggle").onclick = () => setMenu($("mainMenu").hidden);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !$("mainMenu").hidden) {
+    setMenu(false); $("menuToggle").focus();
+  }
+});
+document.addEventListener("click", event => {
+  if (!$("mainMenu").hidden && !$("mainMenu").contains(event.target) && !$("menuToggle").contains(event.target)) setMenu(false);
+});
+$("searchTab").onclick = $("backToSearch").onclick = () => {switchView("search"); $("query").focus();};
+$("manageTab").onclick = () => {switchView("manage", $("manageTab")); $("add").focus();};
+$("mainMenu").querySelectorAll("[data-puzzle]").forEach(button => {
+  button.onclick = () => {
+    $("puzzleTitle").textContent = button.dataset.puzzle;
+    switchView("puzzle", button);
+    $("backToSearch").focus();
+  };
+});
+
+let editing = null;
+function openEditor(record) {
+  editing = record;
+  $("editForm").reset();
+  $("editorTitle").textContent = record ? "単語を編集" : "単語を追加";
+  $("notice").textContent = record ? "編集した内容は新しいデータとして登録されます。" : "";
+  if (record) {
+    $("word").value = record.word; $("readings").value = record.readings.join("\n");
+    $("vector").value = record.vector.length ? JSON.stringify(record.vector) : "";
+    $("related").value = record.related; $("synonyms").value = record.synonyms;
+  }
+  $("editor").showModal();
+}
+$("add").onclick = () => openEditor(null);
+$("cancelEdit").onclick = () => $("editor").close();
+function makeRecord(word, readings, vectorText, related, synonyms, from = null) {
+  if (!word.trim()) throw Error("表記を入力してください。");
+  if (!readings.length || !readings.every(isReading)) throw Error("読みをひらがなで指定してください。長音符も使えます。");
+  let vector;
+  try { vector = vectorText.trim() ? JSON.parse(vectorText) : []; }
+  catch { throw Error("ベクトルは [0.1, 0.2] の形式で入力してください。"); }
+  if (!Array.isArray(vector) || !vector.every(Number.isFinite)) throw Error("ベクトルには数値の配列を入力してください。");
+  const now = new Date().toISOString();
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join("");
+  return {id, word, readings, vector, related, synonyms, from, createdAt: now, editedAt: now};
+}
+const duplicate = (left, right) => left.word === right.word && left.readings.some(r => right.readings.includes(r));
+$("editForm").onsubmit = event => {
+  event.preventDefault();
+  try {
+    const record = makeRecord($("word").value, $("readings").value.split("\n").filter(Boolean), $("vector").value, $("related").value, $("synonyms").value, editing?.id ?? null);
+    if (visible().some(r => r.id !== editing?.id && duplicate(r, record)) &&
+        !confirm("同じ表記と読みが登録されています。別のデータとして追加しますか？")) return;
+    persist({...state, records: [...state.records, record]});
+    $("editor").close();
+    $("status").textContent = "新しいデータを登録しました。";
+  } catch (error) { $("notice").textContent = error.message; }
+};
+function removeRecord(record) {
+  if (!confirm("「" + record.word + "」のこの登録データを削除しますか？")) return;
+  try {
+    persist({...state, deleted: [...state.deleted, record.id]});
+    $("status").textContent = "選択したデータを削除しました。";
+  } catch (error) { $("status").textContent = error.message; }
+}
+
+function parseCSV(text) {
+  const rows = [];
+  let row = [], value = "", quoted = false, closed = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { value += '"'; i++; }
+      else if (c === '"') { quoted = false; closed = true; }
+      else value += c;
+    } else if (c === "," || c === "\n" || c === "\r") {
+      row.push(value); value = ""; closed = false;
+      if (c !== ",") {
+        rows.push(row); row = [];
+        if (c === "\r" && text[i + 1] === "\n") i++;
+      }
+    } else if (c === '"' && value === "" && !closed) quoted = true;
+    else {
+      if (closed || c === '"') throw Error("CSVの引用符を確認してください。");
+      value += c;
+    }
+  }
+  if (quoted) throw Error("CSVに閉じていない引用符があります。");
+  if (row.length || value || closed) rows.push([...row, value]);
+  return rows;
+}
+function prepareCsv(text) {
+  const rows = parseCSV(text.replace(/^\uFEFF/, ""));
+  const headers = rows.shift() || [];
+  const columns = ["表記", "読み", "ベクトル", "関連語", "類義語"].map(name => headers.indexOf(name));
+  if (columns[0] < 0 || columns[1] < 0) throw Error("CSVには「表記」と「読み」の列が必要です。");
+  const records = [], issues = [], duplicates = [];
+  const seen = new Map();
+  function addSeen(record) {
+    let readings = seen.get(record.word);
+    if (!readings) { readings = new Set(); seen.set(record.word, readings); }
+    record.readings.forEach(reading => readings.add(reading));
+  }
+  visible().forEach(addSeen);
+  rows.forEach((row, index) => {
+    if (row.every(cell => cell === "")) return;
+    try {
+      if (row.length !== headers.length) throw Error("列の数が見出しと一致しません。");
+      const [word, readings, vector, related, synonyms] = columns.map(col => row[col] ?? "");
+      const record = makeRecord(word, readings.split(/[｜|\r\n]+/), vector, related, synonyms);
+      if (record.readings.some(reading => seen.get(record.word)?.has(reading))) duplicates.push(index + 2);
+      addSeen(record);
+      records.push(record);
+    } catch (error) { issues.push((index + 2) + "行目 " + error.message); }
+  });
+  return {records, issues, duplicates};
+}
+let csv = null;
+$("csvFile").onchange = async () => {
+  csv = null; $("importCsv").disabled = true; $("csvSummary").textContent = "";
+  const file = $("csvFile").files[0], selectedDictionary = dictionary;
+  if (!file) return;
+  try {
+    const contents = await file.text();
+    if ($("csvFile").files[0] !== file || dictionary !== selectedDictionary) return;
+    csv = prepareCsv(contents);
+    $("csvSummary").textContent = [csv.records.length + "件を追加できます。",
+      csv.duplicates.length ? "同じ表記と読みがあります（" + csv.duplicates.join("、") + "行目）。別データとして追加します。" : "",
+      ...csv.issues].filter(Boolean).join("\n");
+    $("csvSummary").style.whiteSpace = "pre-wrap";
+    $("importCsv").disabled = !csv.records.length;
+  } catch (error) { $("csvSummary").textContent = error.message; }
+};
+$("importCsv").onclick = () => {
+  if (!csv) return;
+  try {
+    persist({...state, records: [...state.records, ...csv.records]});
+    $("csvSummary").textContent = csv.records.length + "件を追加しました。";
+    csv = null; $("csvFile").value = ""; $("importCsv").disabled = true;
+  } catch (error) { $("csvSummary").textContent = error.message; }
+};
+
+function mergeData(local, incoming) {
+  const map = new Map([...local.records, ...incoming.records].map(r => [r.id, r]));
+  const result = {version: 1, records: [...map.values()], deleted: [...new Set([...local.deleted, ...incoming.deleted])]};
+  const unique = new Map();
+  for (const record of visible(result).sort((a, b) => Date.parse(a.editedAt) - Date.parse(b.editedAt) || a.id.localeCompare(b.id))) {
+    const signature = JSON.stringify(fields(record));
+    if (unique.has(signature)) result.deleted.push(record.id);
+    else unique.set(signature, record.id);
+  }
+  return result;
+}
+$("export").onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify({...state, dictionary}, null, 2)], {type: "application/json"}));
+  const link = element("a", "");
+  link.href = url; link.download = "nazotoki-edits-ver1.json"; link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+let pending = null;
+$("backup").onchange = async () => {
+  const file = $("backup").files[0];
+  if (!file) return;
+  try {
+    const contents = await file.text();
+    if ($("backup").files[0] !== file) return;
+    const data = JSON.parse(contents);
+    if (data?.dictionary && data.dictionary !== dictionary) throw Error("バックアップを書き出した辞書を選んでから読み込んでください。");
+    pending = validate(data);
+    $("restoreSummary").textContent = "バックアップには追加・編集 " + pending.records.length + "件、削除 " + pending.deleted.length + "件が含まれます。";
+    $("restore").showModal();
+  } catch (error) { $("status").textContent = error.message; $("backup").value = ""; }
+};
+function restoreData(merge) {
+  if (!pending) return;
+  try {
+    persist(merge ? mergeData(state, pending) : pending);
+    $("status").textContent = merge ? "編集データを統合しました。" : "編集データを上書きしました。";
+    $("restore").close();
+  } catch (error) { $("status").textContent = error.message; $("restore").close(); }
+}
+$("merge").onclick = () => restoreData(true);
+$("overwrite").onclick = () => restoreData(false);
+$("cancelRestore").onclick = () => $("restore").close();
+$("restore").onclose = () => {pending = null; $("backup").value = "";};
+function showDictionaryInfo() {
+  const size = baseline.length.toLocaleString("ja-JP");
+  $("dictionarySize").textContent = size + "件";
+  $("dictionaryInfo").textContent = dictionary === "custom" ? "CSVや手入力で登録したデータを使います。" : "初期辞書 " + size + "件";
+  $("customHelp").hidden = dictionary !== "custom";
+  $("status").textContent = storageError;
+}
+$("dictionary").onchange = () => {
+  const selected = $("dictionary").value;
+  if (!dictionaryKeys.includes(selected) || selected === dictionary) return;
+  dictionary = selected;
+  baseline = loadDictionary(dictionary);
+  state = readEdits();
+  try { localStorage.setItem(baseKey + "-dictionary", dictionary); } catch {}
+  csv = null;
+  $("csvFile").value = "";
+  $("csvSummary").textContent = "";
+  $("importCsv").disabled = true;
+  adminPage = searchPage = 0;
+  showDictionaryInfo();
+  if (!$("manageView").hidden) renderAdmin();
+  if (lastQuery) renderSearch();
+};
+$("sourceChecks").onchange = () => {
+  try { localStorage.setItem(baseKey + "-sources", JSON.stringify(checked("sourceChecks"))); } catch {}
+  updateSourceTotal();
+  searchPage = 0;
+  if (lastQuery) renderSearch();
+};
+$("scriptChecks").onchange = () => {
+  searchPage = 0;
+  if (lastQuery) renderSearch();
+};
+showDictionaryInfo();
+updateSourceTotal();
+$("loadState").hidden = true;
+switchView("search");
+}
+// TEST_HOOK
+start().catch(error => {
+  console.error(error);
+  document.getElementById("loadState").textContent = "辞書を開けませんでした。HTMLと同じ場所に dictionaries フォルダがあるか確認し、最新版のChromeまたはEdgeで開き直してください。";
+});
+</script></html>
